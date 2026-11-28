@@ -153,16 +153,22 @@ export async function cliRollbackCommand(pkgName: string, configDir: string): Pr
 		process.stderr.write('No update-state.json found — nothing to roll back\n');
 		process.exit(1);
 	}
-	let state: { previousVersion?: string };
+	let state: { previousVersion?: string; status?: string; currentVersion?: string; targetVersion?: string; timestamp?: number };
 	try {
 		state = JSON.parse(readFileSync(stateFile, 'utf8'));
-	} catch {
-		process.stderr.write('update-state.json is corrupt\n');
+	} catch (err) {
+		process.stderr.write(`${stateFile} is corrupt (${err instanceof Error ? err.message : String(err)}): nothing to roll back to\n`);
 		process.exit(1);
 	}
 	const prev = state.previousVersion;
 	if (!prev || !VersionValidation.VERSION_RE.test(prev)) {
-		process.stderr.write(`Invalid or missing previousVersion in update-state.json\n`);
+		// Say which condition failed and what the file holds: a state rewritten by a later updater run (no previousVersion) must be diagnosable from this line.
+		const why = !prev ? 'previousVersion is missing' : `previousVersion ${JSON.stringify(prev)} is not a valid version`;
+		const written = typeof state.timestamp === 'number' ? new Date(state.timestamp).toISOString() : 'unknown';
+		process.stderr.write(
+			`Cannot roll back ${pkgName}: ${why} in ${stateFile} (status=${state.status ?? 'unknown'}, currentVersion=${state.currentVersion ?? 'unknown'}, targetVersion=${state.targetVersion ?? 'unknown'}, written=${written}). `
+			+ `Only an update that installed a new version records previousVersion; to go back manually: npm install -g ${pkgName}@<version>\n`,
+		);
 		process.exit(1);
 	}
 	process.stdout.write(`Rolling back ${pkgName} to ${prev}...\n`);
