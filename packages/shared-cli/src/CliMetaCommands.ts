@@ -1,4 +1,4 @@
-import { readFileSync, existsSync, statSync, openSync, readSync, closeSync, watchFile, unwatchFile, rmSync } from 'node:fs';
+import { readFileSync, existsSync, statSync, openSync, readSync, closeSync, watchFile, unwatchFile, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { execNpm } from './NpmRunner.js';
@@ -172,7 +172,34 @@ export async function cliRollbackCommand(pkgName: string, configDir: string): Pr
 		process.exit(1);
 	}
 	process.stdout.write(`Rolling back ${pkgName} to ${prev}...\n`);
+	// Written BEFORE the install: a rollback that is undone by the next background update is worse than one that fails here.
+	const faulty = state.targetVersion;
+	if (faulty && VersionValidation.VERSION_RE.test(faulty)) {
+		blockVersion(configDir, faulty, `rolled back to ${prev}`);
+	} else {
+		process.stderr.write(`[warning] ${stateFile} has no valid targetVersion: the version you roll back from cannot be blocked, the background updater may install it again (set autoUpdate: false in config.yml to prevent it)\n`);
+	}
 	execNpm(['install', '-g', `${pkgName}@${prev}`], { timeout: 5 * 60_000 });
 	rmSync(stateFile);
-	process.stdout.write(`Rolled back to ${prev}\n`);
+	process.stdout.write(`Rolled back to ${prev}${faulty ? `; ${faulty} will not be installed again (${join(configDir, BLOCKED_VERSIONS_FILE)}), a newer version will be` : ''}\n`);
+}
+
+/** Contract with shared-updater, which reads this file and never installs a version listed in it. */
+export const BLOCKED_VERSIONS_FILE = 'blocked-versions.json';
+
+function blockVersion(configDir: string, version: string, reason: string): void {
+	const file = join(configDir, BLOCKED_VERSIONS_FILE);
+	let versions: Array<{ version: string; blockedAt: number; reason?: string }> = [];
+	if (existsSync(file)) {
+		try {
+			const parsed = JSON.parse(readFileSync(file, 'utf8')) as { versions?: unknown };
+			if (!Array.isArray(parsed.versions)) throw new Error('"versions" is not an array');
+			versions = parsed.versions;
+		} catch (err) {
+			process.stderr.write(`${file} is unreadable (${err instanceof Error ? err.message : String(err)}): fix or delete it, then run the rollback again\n`);
+			process.exit(1);
+		}
+	}
+	if (!versions.some(e => e.version === version)) versions.push({ version, blockedAt: Date.now(), reason });
+	writeFileSync(file, JSON.stringify({ versions }, null, 2));
 }

@@ -6,6 +6,8 @@ Reference for implementing a new Wadeck CLI. `@wadeck/flow-cli` is the canonical
 
 ## 1. Distribution pattern (exe-in-npm)
 
+> **Launcher status (reported by the rust-binary session on 2026-12-05 after the Go launchers were removed; not re-checked in each repo):** the platform packages, the JS shim that installs them and the Go launcher (section 6) now exist only for the orchestrator / app-core trays and the scrapers (whatsapp, chatgpt, assurance, wdrive). The other CLIs ship the main package alone (JS shim + CJS bundle + updater bundle). Read the rest of this section and sections 2 and 6 with that in mind.
+
 Each CLI is three npm packages:
 
 | Package | Contents | Published |
@@ -153,6 +155,8 @@ If the bundle uses `createRequire`-based resolution for JSON files (e.g., extens
 ---
 
 ## 6. Go launcher
+
+Only for the components that still ship one (see the launcher status note in section 1); a CLI without a launcher skips this section.
 
 The Go launcher is built with the `singleton-daemon-kit` SDK and configured via `launcher.config.json` at the package root.
 

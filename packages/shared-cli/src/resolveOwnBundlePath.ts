@@ -1,7 +1,7 @@
 /**
  * Resolves the path to *this* CLI's own .cjs bundle.
  *
- * Every CLI built from `ci/templates/bin-launcher.js.tmpl` exports the same, non-namespaced
+ * Every CLI whose launcher / shim sets it (the old `ci/templates/bin-launcher.js.tmpl` did; consumers still read it) exports the same, non-namespaced
  * `LAUNCHER_BUNDLE_OVERRIDE` variable into its process environment. A CLI spawned from another
  * CLI's process tree therefore inherits a path to a *foreign* bundle -- e.g. a `flow run` started
  * by a queue subscriber saw `queue.cjs` and launched that as the flow daemon, which never wrote a

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { mkdtempSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -387,6 +387,38 @@ describe('cliRollbackCommand', () => {
 		);
 		expect(existsSync(stateFile)).toBe(false);
 		expect(out.join('')).toContain('Rolled back to 1.0.0');
+	});
+
+	it('blocks the version rolled back from, keeping earlier entries, so the updater does not reinstall it', async () => {
+		tmpDir = mkdtempSync(join(tmpdir(), 'cli-meta-'));
+		writeFileSync(join(tmpDir, 'update-state.json'), JSON.stringify({ previousVersion: '1.0.0', targetVersion: '1.1.0' }));
+		writeFileSync(join(tmpDir, 'blocked-versions.json'), JSON.stringify({ versions: [{ version: '0.9.0', blockedAt: 1 }] }));
+		const { execNpm } = await import('./NpmRunner.js');
+		vi.mocked(execNpm).mockReturnValue('');
+		const { cliRollbackCommand } = await import('./CliMetaCommands.js');
+		vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+		await cliRollbackCommand('@test/pkg', tmpDir);
+
+		const blocked = JSON.parse(readFileSync(join(tmpDir, 'blocked-versions.json'), 'utf8')) as { versions: Array<{ version: string }> };
+		expect(blocked.versions.map(v => v.version)).toEqual(['0.9.0', '1.1.0']);
+	});
+
+	it('stops before touching npm when the blocklist is unreadable', async () => {
+		tmpDir = mkdtempSync(join(tmpdir(), 'cli-meta-'));
+		writeFileSync(join(tmpDir, 'update-state.json'), JSON.stringify({ previousVersion: '1.0.0', targetVersion: '1.1.0' }));
+		writeFileSync(join(tmpDir, 'blocked-versions.json'), '{nope');
+		const { execNpm } = await import('./NpmRunner.js');
+		vi.mocked(execNpm).mockClear();
+		const { cliRollbackCommand } = await import('./CliMetaCommands.js');
+		const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => { throw new Error('exit'); });
+		vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+		vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+		await expect(cliRollbackCommand('@test/pkg', tmpDir)).rejects.toThrow('exit');
+
+		expect(vi.mocked(execNpm)).not.toHaveBeenCalled();
+		exitSpy.mockRestore();
 	});
 });
 
