@@ -97,6 +97,10 @@ const state = mgr.readAndClearState();
 
 The updater bundle must set `UPDATER_PKG_NAME` to control which package is updated. The same updater bundle can serve multiple CLIs via this env var.
 
+**Rollback and re-install**: `cli rollback` records the version it leaves in `<configDir>/blocked-versions.json`; the updater never installs a blocked version, a newer one is installed as usual. `cli update --allow-blocked` installs it on purpose. The `update-state.json` `success` record survives the "Updated to" notice so the rollback finds `previousVersion`.
+
+**CI check of a published CLI**: `ci/verify/` in this package (`verify-install.sh`, `verify-update.sh`: update, rollback, update again, in an isolated environment) works for any CLI; see its `README.md`.
+
 **Windows**: the detached process must be spawned without a terminal popup. Use `spawn` with `detached: true, stdio: 'ignore'` then `child.unref()`. For VBScript-based hiding (SW_HIDE), see `docs/windows-hidden-process.md` in agent-fleet.
 
 ---

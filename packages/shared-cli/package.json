@@ -86,7 +86,8 @@
 	"types": "./dist/index.d.ts",
 	"files": [
 		"dist",
-		"tsconfig.cjs.json"
+		"tsconfig.cjs.json",
+		"ci/verify"
 	],
 	"scripts": {
 		"build": "tsc && tsc -p tsconfig.cjs.json && printf '{\"type\":\"commonjs\"}\\n' > dist/cjs/package.json",

@@ -1,0 +1,50 @@
+# CI verification of a published CLI
+
+Two scripts any CLI package calls from CI, once the version is published. Nothing here names a CLI or assumes a daemon.
+
+```
+VERIFY_PACKAGE=@wadeck-app/x-cli VERIFY_BIN=x \
+  bash node_modules/@wadeck-app/shared-cli/ci/verify/verify-install.sh <version>
+  bash node_modules/@wadeck-app/shared-cli/ci/verify/verify-update.sh  <version>
+```
+
+Needs bash (git-bash on Windows), node >= 24, npm configured for the registry. Everything runs in a temp folder (npm prefix, home, config folder); the runner's own files are never touched.
+
+| Script | Checks |
+|---|---|
+| `verify-install.sh` | `npm install -g`, no old platform package, `--version` equals the version, self-check, then the `verify_hook_install` hook |
+| `verify-update.sh` | install the previous published version, `cli update` to `<version>`, the update record survives a following command, `cli rollback` restores the previous version and blocks `<version>`, `cli update --allow-blocked` installs it again |
+
+## Inputs (environment)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `VERIFY_PACKAGE` | required | npm package, e.g. `@wadeck-app/flow-cli` |
+| `VERIFY_BIN` | required | the installed command |
+| `VERIFY_APP_NAME` | `VERIFY_BIN` | name passed to `ConfigDir.get`; set it when it differs from the command (orchestrator: `orch` vs `orchestrator`) |
+| `VERIFY_CONFIG_DIR_VAR` | none | the CLI's own config-folder variable, if it has one; otherwise the folder is `$XDG_CONFIG_HOME/<app name>` |
+| `VERIFY_VERSION_ARGS` | `--version` | arguments that print the version as the last stdout line |
+| `VERIFY_SELF_CHECK` | `cli self-check` | arguments of the self-check; empty skips it |
+| `VERIFY_UNBLOCK` | `flag` | `remove` deletes `blocked-versions.json` instead of using `--allow-blocked`, for a previous build that predates the flag |
+| `VERIFY_ALLOW_PLATFORM_PACKAGES` | `0` | `1` for a CLI that still ships per-platform packages |
+| `VERIFY_HOOKS` | none | bash file with the hooks below |
+
+## Hooks (all optional)
+
+Defined in the `VERIFY_HOOKS` file; the CLI is on `PATH`, `VERIFY_CONFIG_DIR` and `free_port` are available, plus `run_cli`, `assert_equals`, `assert_contains`, `assert_file`, `fail` from `lib.sh`.
+
+| Hook | Runs |
+|---|---|
+| `verify_hook_isolate` | end of the environment isolation: export what points the CLI and its updater at this temp environment instead of a real local service (a port, a service config folder). Without it a CLI that registers itself with a local service reaches the real one |
+| `verify_hook_install` | end of `verify-install.sh`: functional smoke test |
+| `verify_hook_after_previous_install` | previous version installed (start its daemon here) |
+| `verify_hook_after_update` | after the update to `<version>` |
+| `verify_hook_after_rollback` | after the rollback |
+| `verify_hook_after_second_update` | after the second update |
+| `verify_hook_cleanup` | on exit, success or failure (stop what a hook started) |
+
+A CLI without a daemon defines none of them.
+
+## Requirements on the version under test
+
+The update, rollback and block steps need `@wadeck-app/shared-cli` >= 2026.12.6-054 and `@wadeck-app/shared-updater` >= 2026.12.5-024 inside the published package; a build without them fails the matching step on purpose. `--allow-blocked` needs the shared-cli build that introduced it in the previous version too, else use `VERIFY_UNBLOCK=remove`.
