@@ -13,6 +13,7 @@ const RELEASE = '2026.10.24-143-a4606f23';
 vi.mock('node:child_process', () => ({
 	spawn: vi.fn(),
 }));
+vi.mock('./NpmRunner.js', () => ({ execNpm: vi.fn() }));
 
 // ---------------------------------------------------------------------------
 // scheduleBackgroundUpdate
@@ -128,7 +129,28 @@ describe('UpdateManager.readAndClearState', () => {
 		expect(mgr.readAndClearState()).toBeNull();
 	});
 
-	it('reads and clears a terminal success state (legacy newVersion)', () => {
+	it('a success state is announced once and kept, so `cli rollback` still finds previousVersion (update -> any command -> rollback)', async () => {
+		const stateFile = path.join(tmpDir, 'update-state.json');
+		fs.writeFileSync(stateFile, JSON.stringify({ status: 'success', previousVersion: '1.0.0', targetVersion: '2.0.0', timestamp: Date.now() }), 'utf-8');
+		const mgr = new UpdateManager('@wadeck/flow-cli', tmpDir);
+
+		// first command after the update: the notice
+		expect(mgr.readAndClearState()).toMatchObject({ status: 'success', targetVersion: '2.0.0' });
+		// second command: no second notice, the record is still there
+		expect(mgr.readAndClearState()).toBeNull();
+		expect(JSON.parse(fs.readFileSync(stateFile, 'utf-8'))).toMatchObject({ previousVersion: '1.0.0', targetVersion: '2.0.0', noticeShown: true });
+
+		// and the rollback finds it
+		const { execNpm } = await import('./NpmRunner.js');
+		vi.mocked(execNpm).mockReturnValue('');
+		const { cliRollbackCommand } = await import('./CliMetaCommands.js');
+		vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+		await cliRollbackCommand('@wadeck/flow-cli', tmpDir);
+		expect(vi.mocked(execNpm)).toHaveBeenCalledWith(['install', '-g', '@wadeck/flow-cli@1.0.0'], expect.anything());
+		expect(fs.existsSync(stateFile)).toBe(false);
+	});
+
+	it('reads a terminal success state (legacy newVersion) and normalizes it', () => {
 		const state = {
 			status: 'success',
 			newVersion: '2.0.0',
@@ -143,7 +165,7 @@ describe('UpdateManager.readAndClearState', () => {
 
 		// newVersion is normalized to targetVersion on read
 		expect(result).toMatchObject({ status: 'success', newVersion: '2.0.0', targetVersion: '2.0.0' });
-		expect(fs.existsSync(stateFile)).toBe(false);
+		expect(fs.existsSync(stateFile)).toBe(true);
 	});
 
 	it('normalizes legacy update-failed status to failed', () => {

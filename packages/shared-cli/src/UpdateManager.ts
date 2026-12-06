@@ -15,7 +15,9 @@ export interface UpdateState {
 	newVersion?: string;        // @deprecated — use targetVersion
 	previousVersion?: string;
 	error?: string;
-	reason?: string;            // @deprecated — use error
+	// Set by readAndClearState on a 'success' record once the "Updated to ..." notice was returned; the record stays for `cli rollback`.
+	noticeShown?: boolean;
+	reason?: string;           // @deprecated — use error
 	// Call-site note: old updater versions may write a string timestamp in JSON; coerce with Number(state.timestamp) if needed.
 	timestamp: number;
 }
@@ -60,7 +62,18 @@ export class UpdateManager {
 			if (state.status === 'update-failed') state.status = 'failed';
 			if (!state.targetVersion && state.newVersion) state.targetVersion = state.newVersion;
 			if (!state.error && state.reason) state.error = state.reason;
-			// Only clear terminal states ('applying' means the updater is still running).
+			// 'success' is also the record `<cli> cli rollback` needs (previousVersion): it is kept, marked as announced, so the
+			// notice shows once and the rollback still works. `cli rollback` or the next update removes it.
+			if (state.status === 'success') {
+				if (state.noticeShown) return null;
+				try {
+					fs.writeFileSync(stateFile, JSON.stringify({ ...state, noticeShown: true }, null, 2));
+				} catch (err) {
+					process.stderr.write(`[warning] could not mark ${stateFile} as announced (${err instanceof Error ? err.message : String(err)}): the update notice may show again\n`);
+				}
+				return state;
+			}
+			// Other terminal states are cleared once read ('applying' means the updater is still running).
 			if (state.status !== 'applying') {
 				try { fs.unlinkSync(stateFile); } catch { /* ignore */ }
 			}
