@@ -8,3 +8,10 @@ export { UpdateManager } from './UpdateManager.js';
 export type { UpdateState } from './UpdateManager.js';
 export { VersionValidation } from './VersionValidation.js';
 export { devBuildRefusalMessage, isReleaseVersion } from './ReleaseVersion.js';
+export {
+	DEFAULT_LEFTOVER_PLATFORMS,
+	scanLeftoverPlatformPackages,
+	leftoverPlatformPackageWarnings,
+	unreadableLeftoverWarnings,
+} from './LeftoverPlatformPackages.js';
+export type { LeftoverPlatformPackage, UnreadableLeftoverPath, LeftoverScan, LeftoverProbe, LeftoverScanOptions } from './LeftoverPlatformPackages.js';
