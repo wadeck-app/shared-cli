@@ -58,4 +58,4 @@ A failed script prints a GitHub annotation with the last output lines. For a ste
 
 ## Requirements on the version under test
 
-The update, rollback and block steps need `@wadeck-app/shared-cli` >= 2026.12.6-054 and `@wadeck-app/shared-updater` >= 2026.12.5-024 inside the published package; a build without them fails the matching step on purpose. `--allow-blocked` needs the shared-cli build that introduced it in the previous version too, else use `VERIFY_UNBLOCK=remove`.
+The update, rollback and block steps need `@wadeck-app/shared-cli` >= 2026.12.6-054 (writes the block, keeps the update record) and `@wadeck-app/shared-updater` >= 2026.12.5-024 (reads the block; an older updater silently does not block) inside the published package; a build without them fails the matching step on purpose. `--allow-blocked` needs the shared-cli build that introduced it in the previous version too, else use `VERIFY_UNBLOCK=remove`.
