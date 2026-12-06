@@ -323,6 +323,25 @@ describe('cliUpdateCommand', () => {
 		);
 	});
 
+	it('--allow-blocked passes UPDATER_ALLOW_BLOCKED=1 to the updater, and only then', async () => {
+		tmpDir = mkdtempSync(join(tmpdir(), 'cli-meta-'));
+		const updaterPath = join(tmpDir, 'updater.cjs');
+		writeFileSync(updaterPath, '');
+		const { spawn } = await import('node:child_process');
+		const mockChild = { on: vi.fn((event: string, cb: (code: number) => void) => { if (event === 'close') cb(0); }), };
+		vi.mocked(spawn).mockReset();
+		vi.mocked(spawn).mockReturnValue(mockChild as never);
+		const { cliUpdateCommand } = await import('./CliMetaCommands.js');
+		vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+		await cliUpdateCommand(updaterPath, '@test/pkg', { rawArgs: ['--allow-blocked'] });
+		await cliUpdateCommand(updaterPath, '@test/pkg');
+
+		const envs = vi.mocked(spawn).mock.calls.map(c => (c[2] as { env: NodeJS.ProcessEnv }).env);
+		expect(envs[0]['UPDATER_ALLOW_BLOCKED']).toBe('1');
+		expect(envs[1]['UPDATER_ALLOW_BLOCKED']).toBeUndefined();
+	});
+
 	// The updater prints why it failed (shared-updater, UPDATER_FORCE=1). A rejection here ended as an unhandled-rejection stack trace of
 	// "Updater exited with code 1" under those lines in every CLI that does not catch it.
 	it('a failed update is one line and the exit code, not an exception', async () => {

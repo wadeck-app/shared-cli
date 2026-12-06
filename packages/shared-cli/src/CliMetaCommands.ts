@@ -133,7 +133,8 @@ export async function cliUpdateCommand(
 	process.stdout.write(`Running updater for ${pkgName}...\n`);
 	const code = await new Promise<number | null>((resolve) => {
 		const child = spawn(process.execPath, [updaterPath], {
-			env: { ...process.env, UPDATER_FORCE: '1' },
+			// --allow-blocked: install the newest version even when a rollback blocked it (blocked-versions.json); without it the updater refuses and says why.
+			env: { ...process.env, UPDATER_FORCE: '1', ...(opts?.rawArgs?.includes('--allow-blocked') ? { UPDATER_ALLOW_BLOCKED: '1' } : {}) },
 			stdio: 'inherit',
 			windowsHide: true,
 		});
