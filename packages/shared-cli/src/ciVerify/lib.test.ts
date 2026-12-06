@@ -43,6 +43,8 @@ function bash(script: string, env: Record<string, string> = {}): { status: numbe
 			VERIFY_ROOT: work.replace(/\\/g, '/'),
 			FAKE_BIN: join(work, 'bin'),
 			NPM_CONFIG_USERCONFIG: join(work, 'npmrc'),
+			// Not inherited: this test itself runs in GitHub Actions, where the annotations would always be on.
+			GITHUB_ACTIONS: '',
 			...env,
 		},
 	});
