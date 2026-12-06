@@ -12,7 +12,7 @@ Needs bash (git-bash on Windows), node >= 24, npm configured for the registry. E
 
 | Script | Checks |
 |---|---|
-| `verify-install.sh` | `npm install -g`, no old platform package, `--version` equals the version, self-check, then the `verify_hook_install` hook |
+| `verify-install.sh` | `npm install -g`, no old platform package and no native file (PE / ELF / Mach-O magic bytes) in the package, `--version` equals the version, self-check, then the `verify_hook_install` hook |
 | `verify-update.sh` | install the previous published version, `cli update` to `<version>`, the update record survives a following command, `cli rollback` restores the previous version and blocks `<version>`, `cli update --allow-blocked` installs it again |
 
 ## Inputs (environment)
@@ -44,6 +44,10 @@ Defined in the `VERIFY_HOOKS` file; the CLI is on `PATH`, `VERIFY_CONFIG_DIR` an
 | `verify_hook_cleanup` | on exit, success or failure (stop what a hook started) |
 
 A CLI without a daemon defines none of them.
+
+## Failure annotation
+
+A failed script prints a GitHub annotation with the last output lines. For a step that only has a log file, `node ci/verify/annotate-failure.mjs <title> <log file>` in an `if: failure()` step prints the same kind of annotation (reports a missing or empty log; always exits 0 once printed, usage error exits 2).
 
 ## Requirements on the version under test
 

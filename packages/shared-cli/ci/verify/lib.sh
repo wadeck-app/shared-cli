@@ -215,7 +215,17 @@ assert_no_platform_package_installed() {
   local listed
   listed="$(npm ls -g --all --parseable 2> /dev/null | grep "$VERIFY_PACKAGE-\(win32\|darwin\|linux\)-" || true)"
   [ -z "$listed" ] || fail "the install brought an old platform package: $listed (check the optionalDependencies of the published package)"
-  echo "ok: no platform package is installed"
+  # A plain-JavaScript package (a company MDM flags an unsigned executable): no native file (.exe, or PE / ELF / Mach-O magic bytes) outside node_modules.
+  local pkg_dir f magic
+  pkg_dir="$(installed_package_dir)"
+  [ -d "$pkg_dir" ] || fail "the installed package folder $pkg_dir does not exist: npm install -g $VERIFY_PACKAGE did not put the package where 'npm root -g' says"
+  while IFS= read -r -d '' f; do
+    magic="$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')"
+    case "$magic" in
+      4d5a??00 | 7f454c46 | feedface | feedfacf | cefaedfe | cffaedfe | cafebabe | bebafeca) fail "native file in the installed package (magic $magic): $f" ;;
+    esac
+  done < <(find "$pkg_dir" -type f -not -path '*/node_modules/*' -print0)
+  echo "ok: no platform package and no native file in the installed package"
 }
 
 # A TCP port where nothing listens (for hooks that start a daemon or a server).
