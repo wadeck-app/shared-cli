@@ -22,6 +22,9 @@ group_end() { if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::endgroup::"; fi; ret
 last_stdout_file() { echo "${VERIFY_ROOT:-.}/last-stdout.txt"; }
 last_stderr_file() { echo "${VERIFY_ROOT:-.}/last-stderr.txt"; }
 last_stdout() { cat "$(last_stdout_file)" 2> /dev/null || true; }
+last_stderr() { cat "$(last_stderr_file)" 2> /dev/null || true; }
+# Both streams: an explicit update prints its reasons on either.
+last_output() { last_stdout; last_stderr; }
 last_line() { { tr -d '\r' < "$(last_stdout_file)" 2> /dev/null | grep -v '^[[:space:]]*$' | tail -n 1; } || true; }
 
 # One GitHub annotation (readable through the check-runs API without the job log): the message and the last lines of the failing

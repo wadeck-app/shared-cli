@@ -13,7 +13,11 @@ Needs bash (git-bash on Windows), node >= 24, npm configured for the registry. E
 | Script | Checks |
 |---|---|
 | `verify-install.sh` | `npm install -g`, no old platform package and no native file (PE / ELF / Mach-O magic bytes) in the package, `--version` equals the version, self-check, then the `verify_hook_install` hook |
-| `verify-update.sh` | install the previous published version, `cli update` to `<version>`, the update record survives a following command, `cli rollback` restores the previous version and blocks `<version>`, `cli update --allow-blocked` installs it again |
+| `verify-update.sh` | install the previous published version, `cli update` to `<version>`, the update record survives a following command, `cli rollback` restores the previous version and blocks `<version>`, a plain `cli update` is refused ("blocked by a rollback", installed version unchanged; its exit status is printed, not asserted; skipped, loudly, when the previous build predates the blocklist), then `cli update --allow-blocked` installs it again |
+
+## Consuming it
+
+Ships in the npm package from `@wadeck-app/shared-cli` 2026.12.6-057 (no `ci/` folder before). Add the package as a dependency of the repo that publishes the CLI, then call it from `node_modules`: `bash node_modules/@wadeck-app/shared-cli/ci/verify/verify-update.sh <version>`. In a workspace the folder is at the repository root `node_modules` after `npm ci`.
 
 ## Inputs (environment)
 
@@ -40,7 +44,10 @@ Defined in the `VERIFY_HOOKS` file; the CLI is on `PATH`, `VERIFY_CONFIG_DIR` an
 | `verify_hook_after_previous_install` | previous version installed (start its daemon here) |
 | `verify_hook_after_update` | after the update to `<version>` |
 | `verify_hook_after_rollback` | after the rollback |
+| `verify_hook_reinstall` | replaces the default re-install of step 5 (`cli update --allow-blocked`, or removing the block with `VERIFY_UNBLOCK=remove`); it must leave `<version>` installed, the script checks it |
 | `verify_hook_after_second_update` | after the second update |
+
+`PREVIOUS` and `VERSION` (update script) are exported to every hook; `last_stdout`, `last_stderr`, `last_output` return the output of the last `run_cli`.
 | `verify_hook_cleanup` | on exit, success or failure (stop what a hook started) |
 
 A CLI without a daemon defines none of them.

@@ -14,6 +14,8 @@ VERSION="${1:-}"
 isolate_env
 trap cleanup EXIT
 STATE_FILE="$VERIFY_CONFIG_DIR/update-state.json"
+# Available to every hook.
+export VERSION
 BLOCKED_FILE="$VERIFY_CONFIG_DIR/blocked-versions.json"
 
 step "(1) find the version published before $VERSION"
@@ -34,6 +36,7 @@ if [ -z "$PREVIOUS" ]; then
   exit 0
 fi
 echo "previous version: $PREVIOUS"
+export PREVIOUS
 
 step "(2) install $PREVIOUS"
 install_global "$VERIFY_PACKAGE@$PREVIOUS"
@@ -55,8 +58,26 @@ assert_file "the blocklist written by the rollback" "$BLOCKED_FILE"
 assert_contains "the blocklist" "$VERSION" "$(cat "$BLOCKED_FILE")"
 run_hook verify_hook_after_rollback
 
+step "(4b) a plain $VERIFY_BIN cli update after the rollback refuses the blocked $VERSION"
+# Only a build whose updater has the blocklist can refuse: the installed (previous) package is searched for the message. Without it the step is skipped, loudly.
+if grep -rqF "blocked by a rollback" "$(installed_package_dir)" --include='*.cjs' --include='*.js' 2> /dev/null; then
+  status=0
+  run_cli cli update || status=$?
+  # The exit status is reported, not asserted: shared-updater sets 1 for an explicit update that was refused, and `cli update` may report it differently per build.
+  echo "info: the refused update exited with status $status"
+  assert_contains "the output of the refused update" "blocked by a rollback" "$(last_output)"
+  assert_equals "installed version after the refused update" "$PREVIOUS" "$(installed_version)"
+else
+  echo "SKIPPED (4b): the installed $PREVIOUS has no 'blocked by a rollback' message: its updater predates the blocklist, so it cannot refuse"
+fi
+
 step "(5) $VERIFY_BIN cli update installs $VERSION again, on purpose"
-if [ "$VERIFY_UNBLOCK" = "remove" ]; then
+if declare -F verify_hook_reinstall > /dev/null; then
+  # The CLI does its own re-install (it knows how to lift the block for its previous build); the script then checks the result.
+  echo "hook: verify_hook_reinstall"
+  verify_hook_reinstall
+  assert_equals "installed version after the re-install" "$VERSION" "$(installed_version)"
+elif [ "$VERIFY_UNBLOCK" = "remove" ]; then
   # For a previous build that predates `cli update --allow-blocked`: remove the entry by hand, loudly.
   echo "info: VERIFY_UNBLOCK=remove, deleting $BLOCKED_FILE"
   rm -f "$BLOCKED_FILE"
