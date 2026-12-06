@@ -53,6 +53,10 @@ Defined in the `VERIFY_HOOKS` file; the CLI is on `PATH`, `VERIFY_CONFIG_DIR` an
 
 A CLI without a daemon defines none of them.
 
+## Probing a previous build
+
+To know whether a build has the blocklist, search its bundle for `blocked by a rollback` (step 4b does). Do not search for `allow-blocked`: the refusal message of shared-updater >= 025 contains it even when the CLI declares no such option. The config folder is `$VERIFY_ROOT/config` only when `VERIFY_CONFIG_DIR_VAR` is set, else `$VERIFY_ROOT/xdg/<app name>`.
+
 ## Failure annotation
 
 A failed script prints a GitHub annotation with the last output lines. For a step that only has a log file, `node ci/verify/annotate-failure.mjs <title> <log file>` in an `if: failure()` step prints the same kind of annotation (reports a missing or empty log; always exits 0 once printed, usage error exits 2).
