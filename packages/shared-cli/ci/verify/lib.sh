@@ -8,7 +8,7 @@
 VERIFY_APP_NAME="${VERIFY_APP_NAME:-$VERIFY_BIN}"
 VERIFY_VERSION_ARGS="${VERIFY_VERSION_ARGS---version}"
 VERIFY_SELF_CHECK="${VERIFY_SELF_CHECK-cli self-check}"
-VERIFY_UNBLOCK="${VERIFY_UNBLOCK:-flag}"
+VERIFY_UNBLOCK="${VERIFY_UNBLOCK:-env}"
 VERIFY_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # --- output ---------------------------------------------------------------------------------------------------------

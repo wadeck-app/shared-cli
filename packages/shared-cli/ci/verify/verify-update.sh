@@ -82,8 +82,12 @@ elif [ "$VERIFY_UNBLOCK" = "remove" ]; then
   echo "info: VERIFY_UNBLOCK=remove, deleting $BLOCKED_FILE"
   rm -f "$BLOCKED_FILE"
   update_to "$VERSION"
-else
+elif [ "$VERIFY_UNBLOCK" = "flag" ]; then
+  # The CLI declared --allow-blocked on its `cli update` and passes the raw arguments to cliUpdateCommand.
   update_to "$VERSION" --allow-blocked
+else
+  # Works for any CLI: cliUpdateCommand passes its environment to the updater. Needs shared-updater >= 2026.12.6-025 in the PREVIOUS build.
+  UPDATER_ALLOW_BLOCKED=1 update_to "$VERSION"
 fi
 run_self_check
 run_hook verify_hook_after_second_update

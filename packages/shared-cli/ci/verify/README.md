@@ -13,7 +13,7 @@ Needs bash (git-bash on Windows), node >= 24, npm configured for the registry. E
 | Script | Checks |
 |---|---|
 | `verify-install.sh` | `npm install -g`, no old platform package and no native file (PE / ELF / Mach-O magic bytes) in the package, `--version` equals the version, self-check, then the `verify_hook_install` hook |
-| `verify-update.sh` | install the previous published version, `cli update` to `<version>`, the update record survives a following command, `cli rollback` restores the previous version and blocks `<version>`, a plain `cli update` is refused ("blocked by a rollback", installed version unchanged; its exit status is printed, not asserted; skipped, loudly, when the previous build predates the blocklist), then `cli update --allow-blocked` installs it again |
+| `verify-update.sh` | install the previous published version, `cli update` to `<version>`, the update record survives a following command, `cli rollback` restores the previous version and blocks `<version>`, a plain `cli update` is refused ("blocked by a rollback", installed version unchanged; its exit status is printed, not asserted; skipped, loudly, when the previous build predates the blocklist), then `cli update` with the block lifted (see `VERIFY_UNBLOCK`) installs it again |
 
 ## Consuming it
 
@@ -29,7 +29,7 @@ Ships in the npm package from `@wadeck-app/shared-cli` 2026.12.6-057 (no `ci/` f
 | `VERIFY_CONFIG_DIR_VAR` | none | the CLI's own config-folder variable, if it has one; otherwise the folder is `$XDG_CONFIG_HOME/<app name>` |
 | `VERIFY_VERSION_ARGS` | `--version` | arguments that print the version as the last stdout line |
 | `VERIFY_SELF_CHECK` | `cli self-check` | arguments of the self-check; empty skips it |
-| `VERIFY_UNBLOCK` | `flag` | `remove` deletes `blocked-versions.json` instead of using `--allow-blocked`, for a previous build that predates the flag |
+| `VERIFY_UNBLOCK` | `env` | how step 5 lifts the block: `env` runs `cli update` with `UPDATER_ALLOW_BLOCKED=1` (no CLI change needed; previous build needs shared-updater >= 2026.12.6-025); `flag` runs `cli update --allow-blocked` (the CLI must declare that option and pass the raw arguments to `cliUpdateCommand`); `remove` deletes `blocked-versions.json` (previous build older than the updater above) |
 | `VERIFY_ALLOW_PLATFORM_PACKAGES` | `0` | `1` for a CLI that still ships per-platform packages |
 | `VERIFY_HOOKS` | none | bash file with the hooks below |
 
@@ -44,7 +44,7 @@ Defined in the `VERIFY_HOOKS` file; the CLI is on `PATH`, `VERIFY_CONFIG_DIR` an
 | `verify_hook_after_previous_install` | previous version installed (start its daemon here) |
 | `verify_hook_after_update` | after the update to `<version>` |
 | `verify_hook_after_rollback` | after the rollback |
-| `verify_hook_reinstall` | replaces the default re-install of step 5 (`cli update --allow-blocked`, or removing the block with `VERIFY_UNBLOCK=remove`); it must leave `<version>` installed, the script checks it |
+| `verify_hook_reinstall` | replaces the default re-install of step 5 (see `VERIFY_UNBLOCK`); it must leave `<version>` installed, the script checks it |
 | `verify_hook_after_second_update` | after the second update |
 
 `PREVIOUS` and `VERSION` (update script) are exported to every hook; `last_stdout`, `last_stderr`, `last_output` return the output of the last `run_cli`.
@@ -58,4 +58,4 @@ A failed script prints a GitHub annotation with the last output lines. For a ste
 
 ## Requirements on the version under test
 
-The update, rollback and block steps need `@wadeck-app/shared-cli` >= 2026.12.6-054 (writes the block, keeps the update record) and `@wadeck-app/shared-updater` >= 2026.12.5-024 (reads the block; an older updater silently does not block) inside the published package; a build without them fails the matching step on purpose. `--allow-blocked` needs the shared-cli build that introduced it in the previous version too, else use `VERIFY_UNBLOCK=remove`.
+The update, rollback and block steps need `@wadeck-app/shared-cli` >= 2026.12.6-054 (writes the block, keeps the update record) and `@wadeck-app/shared-updater` >= 2026.12.5-024 (reads the block; an older updater silently does not block) inside the published package; a build without them fails the matching step on purpose. Lifting the block needs, in the PREVIOUS build, shared-updater >= 2026.12.6-025 (`env`), or a CLI that wired `--allow-blocked` (`flag`); otherwise use `VERIFY_UNBLOCK=remove`.
