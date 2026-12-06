@@ -7,6 +7,8 @@
 : "${VERIFY_BIN:?VERIFY_BIN is required (the command the package installs, e.g. flow)}"
 VERIFY_APP_NAME="${VERIFY_APP_NAME:-$VERIFY_BIN}"
 VERIFY_VERSION_ARGS="${VERIFY_VERSION_ARGS---version}"
+# Appended to every call of the CLI (e.g. a flag its bin shim needs to keep the output when stdin is not a terminal).
+VERIFY_CLI_EXTRA_ARGS="${VERIFY_CLI_EXTRA_ARGS-}"
 VERIFY_SELF_CHECK="${VERIFY_SELF_CHECK-cli self-check}"
 VERIFY_UNBLOCK="${VERIFY_UNBLOCK:-env}"
 VERIFY_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -147,7 +149,8 @@ isolate_env() {
 run_cli() {
   local status=0
   mkdir -p "${VERIFY_ROOT:-.}"
-  command "$VERIFY_BIN" "$@" > "$(last_stdout_file)" 2> "$(last_stderr_file)" || status=$?
+  # shellcheck disable=SC2086
+  command "$VERIFY_BIN" "$@" $VERIFY_CLI_EXTRA_ARGS > "$(last_stdout_file)" 2> "$(last_stderr_file)" || status=$?
   {
     echo "--- $VERIFY_BIN $* (exit $status)"
     cat "$(last_stdout_file)"

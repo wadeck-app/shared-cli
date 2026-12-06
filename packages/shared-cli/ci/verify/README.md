@@ -28,6 +28,7 @@ Ships in the npm package from `@wadeck-app/shared-cli` 2026.12.6-057 (no `ci/` f
 | `VERIFY_APP_NAME` | `VERIFY_BIN` | name passed to `ConfigDir.get`; set it when it differs from the command (orchestrator: `orch` vs `orchestrator`) |
 | `VERIFY_CONFIG_DIR_VAR` | none | the CLI's own config-folder variable, if it has one; otherwise the folder is `$XDG_CONFIG_HOME/<app name>` |
 | `VERIFY_VERSION_ARGS` | `--version` | arguments that print the version as the last stdout line |
+| `VERIFY_CLI_EXTRA_ARGS` | empty | arguments appended to every call of the CLI (e.g. `--cli-foreground` for a bin shim that discards the output when stdin is not a terminal) |
 | `VERIFY_SELF_CHECK` | `cli self-check` | arguments of the self-check; empty skips it |
 | `VERIFY_UNBLOCK` | `env` | how step 5 lifts the block: `env` runs `cli update` with `UPDATER_ALLOW_BLOCKED=1` (no CLI change needed; previous build needs shared-updater >= 2026.12.6-025); `flag` runs `cli update --allow-blocked` (the CLI must declare that option and pass the raw arguments to `cliUpdateCommand`); `remove` deletes `blocked-versions.json` (previous build older than the updater above) |
 | `VERIFY_ALLOW_PLATFORM_PACKAGES` | `0` | `1` for a CLI that still ships per-platform packages |

@@ -98,6 +98,13 @@ describe('ci/verify/lib.sh', () => {
 		expect(r.stdout).toContain('err=[to-stderr]');
 	});
 
+	it('run_cli appends VERIFY_CLI_EXTRA_ARGS to every call and nothing when it is empty', () => {
+		fakeCli('echo "args=$*"');
+		expect(bash('run_cli cli update 2> /dev/null; last_stdout').stdout).toContain('args=cli update');
+		const extra = bash('run_cli cli update 2> /dev/null; last_stdout', { VERIFY_CLI_EXTRA_ARGS: '--cli-foreground' });
+		expect(extra.stdout).toContain('args=cli update --cli-foreground');
+	});
+
 	it('update_to retries until the wanted version is installed, then fails naming installed and wanted versions', () => {
 		const counter = join(work, 'count').replace(/\\/g, '/');
 		fakeCli(`if [ "$1" = "--version" ]; then n=$(cat "${counter}" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "${counter}"; if [ $n -ge 3 ]; then echo NEW; else echo OLD; fi; fi`);
