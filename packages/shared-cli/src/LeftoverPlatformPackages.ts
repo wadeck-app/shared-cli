@@ -50,18 +50,28 @@ const probeFileSystem: LeftoverProbe = path => {
 	}
 };
 
-/** The old platform packages under `scopeDir` (a `<node_modules>/@wadeck-app` folder), and the paths that could not be read. */
-export function scanLeftoverPlatformPackages(scopeDir: string, opts: LeftoverScanOptions): LeftoverScan {
+/** The `@wadeck-app` scope folder nested inside an installed package: where a copy installed as its dependency sits. */
+export function nestedScopeDir(packageDir: string): string {
+	return join(packageDir, 'node_modules', '@wadeck-app');
+}
+
+/**
+ * The old platform packages under each scope folder (a `<node_modules>/@wadeck-app` folder: the one next to the package, and
+ * `nestedScopeDir(<package dir>)` for a nested copy), and the paths that could not be read.
+ */
+export function scanLeftoverPlatformPackages(scopeDirs: string | readonly string[], opts: LeftoverScanOptions): LeftoverScan {
 	const probe = opts.probe ?? probeFileSystem;
 	const scan: LeftoverScan = { found: [], unreadable: [] };
-	for (const platform of opts.platforms ?? DEFAULT_LEFTOVER_PLATFORMS) {
-		const name = `${opts.cliName}-${platform}`;
-		const path = join(scopeDir, name);
-		const state = probe(path);
-		if (state === 'present') {
-			scan.found.push({ name: `@wadeck-app/${name}`, path });
-		} else if (state !== 'absent') {
-			scan.unreadable.push({ path, reason: state.unreadable });
+	for (const scopeDir of typeof scopeDirs === 'string' ? [scopeDirs] : scopeDirs) {
+		for (const platform of opts.platforms ?? DEFAULT_LEFTOVER_PLATFORMS) {
+			const name = `${opts.cliName}-${platform}`;
+			const path = join(scopeDir, name);
+			const state = probe(path);
+			if (state === 'present') {
+				scan.found.push({ name: `@wadeck-app/${name}`, path });
+			} else if (state !== 'absent') {
+				scan.unreadable.push({ path, reason: state.unreadable });
+			}
 		}
 	}
 	return scan;

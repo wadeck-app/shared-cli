@@ -10,6 +10,7 @@ export { VersionValidation } from './VersionValidation.js';
 export { devBuildRefusalMessage, isReleaseVersion } from './ReleaseVersion.js';
 export {
 	DEFAULT_LEFTOVER_PLATFORMS,
+	nestedScopeDir,
 	scanLeftoverPlatformPackages,
 	leftoverPlatformPackageWarnings,
 	unreadableLeftoverWarnings,

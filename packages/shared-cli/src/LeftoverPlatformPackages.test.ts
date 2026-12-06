@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
 	DEFAULT_LEFTOVER_PLATFORMS,
 	leftoverPlatformPackageWarnings,
+	nestedScopeDir,
 	scanLeftoverPlatformPackages,
 	unreadableLeftoverWarnings,
 	type LeftoverProbe,
@@ -25,6 +26,13 @@ describe('scanLeftoverPlatformPackages', () => {
 		const custom: string[] = [];
 		scanLeftoverPlatformPackages(SCOPE, { cliName: 'x-cli', platforms: ['win32-x64'], probe: p => { custom.push(p); return 'absent'; } });
 		expect(custom).toEqual([join(SCOPE, 'x-cli-win32-x64')]);
+	});
+
+	it('scans several scope folders (next to the package and nested), reporting each copy found', () => {
+		const nested = nestedScopeDir(join('/n', 'node_modules', '@wadeck-app', 'x-cli'));
+		const probe: LeftoverProbe = p => (p === join(SCOPE, 'x-cli-linux-x64') || p === join(nested, 'x-cli-linux-x64') ? 'present' : 'absent');
+		const scan = scanLeftoverPlatformPackages([SCOPE, nested], { cliName: 'x-cli', probe });
+		expect(scan.found.map(f => f.path)).toEqual([join(SCOPE, 'x-cli-linux-x64'), join(nested, 'x-cli-linux-x64')]);
 	});
 
 	it('an unreadable folder is reported, never read as absent', () => {
